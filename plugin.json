@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "rolandk.quickstart",
-	"version": "1.1.0",
+	"version": "1.2.0",
 	"title": "Quick session",
 	"description": "Start a session from a project’s + button, a session’s menu or the command palette.",
 	"requires": ["pi.coding", "pi.sessions"]

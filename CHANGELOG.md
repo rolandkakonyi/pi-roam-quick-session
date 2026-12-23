@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.2.0]
 
 - Search and revisit destinations from other plugins alongside local projects in the command palette.
 
