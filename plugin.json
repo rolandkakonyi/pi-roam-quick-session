@@ -3,6 +3,6 @@
 	"name": "rolandk.quickstart",
 	"version": "1.0.0",
 	"title": "Quick session",
-	"description": "Start a session from the + button beside a project in the Coding sidebar.",
+	"description": "Start a session from a project’s + button, a session’s menu or the command palette.",
 	"requires": ["pi.coding", "pi.sessions"]
 }
