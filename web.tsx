@@ -1,5 +1,12 @@
 import { IconButton } from "@earendil-works/elanor-react";
-import { contribute, defineFacet, PI_WORKSPACE, RolePlaces, Translations, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import {
+	contribute,
+	defineFacet,
+	PI_WORKSPACE,
+	RolePlaces,
+	Translations,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
 import { messages, Project } from "@earendil-works/pi-roam/v1/coding";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {

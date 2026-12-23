@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { it, type TestContext } from "node:test";
-import { BACKGROUND_CONTEXT as context, Pi } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, defineFacet, Pi } from "@earendil-works/pi-roam/v1";
 import { CodingApp, Project } from "@earendil-works/pi-roam/v1/coding";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { ids, targetPath } from "@earendil-works/pi-roam/v1/testing";
 import { pageStandIns, type PageStandIns, type PageStandInsOptions } from "@earendil-works/pi-roam/v1/testing/page";
-import { componentOf, homePath, PageView, usePageView } from "@earendil-works/pi-roam/v1/web";
+import { componentOf, Components, homePath, PageView, usePageView } from "@earendil-works/pi-roam/v1/web";
 import { StartComposer } from "@earendil-works/pi-roam/v1/web/coding";
 import { waitFor, within } from "@testing-library/dom";
+import { type ProjectDestination, projectSource, type ProjectSourceProps } from "pi-roam-quick-session/contract.web";
+import { useEffect } from "react";
 import quickSession from "../web.tsx";
 
 function Page() {
@@ -23,10 +25,10 @@ async function openPage(test: TestContext, options: PageStandInsOptions) {
 	const page = await pageStandIns(
 		{
 			builtIns: ["things", "preferences", "mentions", "transcript", "layout", "coding", "commands"],
-			facets: [{ name: "rolandk.quickstart", facet: quickSession }],
 			components: [componentOf(StartComposer, ({ place }) => <span>Start at {place}</span>, { replaces: true })],
 			address: homePath([], CodingApp),
 			...options,
+			facets: [{ name: "rolandk.quickstart", facet: quickSession }, ...(options.facets ?? [])],
 		},
 		context,
 	);
@@ -178,5 +180,95 @@ it("shows the last five distinct projects, then the rest alphabetically", async 
 	await page.user.keyboard("xyzzy");
 	await list.findByText("No matching destinations");
 	assert.equal(list.queryAllByRole("option").length, 0);
+	assert.deepEqual(page.errors, []);
+});
+
+function source(id: string, component: (props: ProjectSourceProps) => null) {
+	const facet = defineFacet((_, self) => self.contribute(Components, [componentOf(projectSource(id), component)]));
+	return { name: `checkout-${id}`, facet };
+}
+
+it("mounts a live source only in the picker and skips offline destinations", async (test) => {
+	const open = test.mock.fn();
+	const destination = { id: work, name: "Work", hint: "North Pi", open };
+	let reportRows: ((rows: readonly ProjectDestination[]) => void) | undefined;
+	const page = await openPage(test, {
+		tree: { ...root, children: [{ workspace: work, kind: Project.name, name: "Work", makes }] },
+		facets: [
+			source("demo.north", ({ report }) => {
+				useEffect(() => {
+					reportRows = report;
+					report([{ ...destination, disabled: true }]);
+					return () => {
+						reportRows = undefined;
+					};
+				}, [report]);
+				return null;
+			}),
+		],
+	});
+	await page.screen.findByRole("button", { name: "New session: Work" });
+	assert.equal(typeof reportRows, "undefined");
+	const list = await openPicker(page);
+	await list.findByText("North Pi");
+	assert.equal(list.getAllByText("Work").length, 2);
+	const initialReport = reportRows;
+	await page.user.keyboard("north work{Enter}");
+	assert.equal(list.getAllByRole("option").length, 1);
+	assert.equal(open.mock.callCount(), 0);
+	assert.ok(reportRows);
+	reportRows([]);
+	await list.findByText("No matching destinations");
+	reportRows([destination]);
+	await list.findByText("North Pi");
+	assert.equal(reportRows, initialReport);
+	await page.user.keyboard("{Enter}");
+	await waitFor(() => assert.equal(reportRows, undefined));
+	assert.equal(open.mock.callCount(), 1);
+	assert.deepEqual(page.errors, []);
+});
+
+it("shares five distinct recent picks across sources even with matching project IDs", async (test) => {
+	const picked: string[] = [];
+	const pick = (name: string) => () => {
+		picked.push(name);
+	};
+	const sources = ["North", "South"].map((hint) =>
+		source(`demo.${hint.toLowerCase()}`, ({ report }) => {
+			useEffect(() => {
+				report([
+					{ id: work, name: "Work", hint, open: pick(hint) },
+					{ id: "", name: "Global", hint, open: pick(`${hint} Global`) },
+				]);
+			}, [report]);
+			return null;
+		}),
+	);
+	const page = await openPage(test, {
+		tree: {
+			...root,
+			children: [
+				{ workspace: ids.workspace("old"), kind: Project.name, name: "Old", makes },
+				{ workspace: work, kind: Project.name, name: "Work", makes },
+			],
+		},
+		facets: sources,
+	});
+	for (const name of ["Old", "Work"]) {
+		await page.user.click(await page.screen.findByRole("button", { name: `New session: ${name}` }));
+		await page.screen.findByText(`Start at ${ids.workspace(name.toLowerCase())}`);
+	}
+	for (const name of ["WorkNorth", "WorkSouth", "GlobalNorth", "GlobalSouth", "WorkNorth"]) {
+		const list = await openPicker(page);
+		await page.user.click(await list.findByRole("option", { name }));
+	}
+	assert.deepEqual(picked, ["North", "South", "North Global", "South Global", "North"]);
+	const list = await openPicker(page);
+	const recent = within(await list.findByRole("group", { name: "Recent projects" }));
+	assert.deepEqual(recent.getAllByRole("option").map((row) => row.textContent), [
+		"WorkNorth", "GlobalSouth", "GlobalNorth", "WorkSouth", "Work",
+	]);
+	const rest = within(list.getByRole("group", { name: "Start in" }));
+	assert.equal(rest.getByRole("option").textContent, "Old");
 	assert.deepEqual(page.errors, []);
 });
