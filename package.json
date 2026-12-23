@@ -1,0 +1,40 @@
+{
+	"name": "pi-roam-quick-session",
+	"version": "1.0.0",
+	"description": "Start a session in a Pi Roam project directly from the Coding sidebar.",
+	"keywords": ["pi-roam", "pi-roam-plugin", "sidebar", "sessions"],
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/rolandkakonyi/pi-roam-quick-session.git"
+	},
+	"type": "module",
+	"files": [
+		"plugin.json",
+		"plugin.ts",
+		"web.tsx",
+		"quick-session.module.css",
+		"project.png",
+		"tsconfig.json",
+		"CHANGELOG.md"
+	],
+	"publishConfig": {
+		"access": "public",
+		"registry": "https://registry.npmjs.org/"
+	},
+	"scripts": {
+		"check": "tsc -p . && pi-roam plugin check .",
+		"test": "node --import @earendil-works/pi-roam/v1/testing/page --test --test-timeout=90000 test/*.test.tsx"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.10.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "1.11.0",
+		"@testing-library/dom": "10.4.2",
+		"@testing-library/user-event": "14.6.14",
+		"@types/node": "22.19.19",
+		"jsdom": "31.0.1",
+		"typescript": "7.1.2"
+	}
+}

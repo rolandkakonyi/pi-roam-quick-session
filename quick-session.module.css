@@ -1,0 +1,27 @@
+/* The rail normally swaps the row's end text for its menu on hover. Keep both
+ * controls side by side, without reserving space on rows that cannot start. */
+span:has(> .start) {
+	display: contents;
+}
+
+span:has(> span > .start) {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+@media (hover: hover) and (width >= 48rem) {
+	.start {
+		opacity: 0;
+	}
+
+	div:has(> [data-coding-row]):is(:hover, :has(:focus-visible), [data-popup-open]) .start {
+		opacity: 1;
+	}
+}
+
+@media (width < 48rem) {
+	button.start {
+		min-block-size: var(--semantic-dimension-size-large);
+		min-inline-size: var(--semantic-dimension-size-large);
+	}
+}
