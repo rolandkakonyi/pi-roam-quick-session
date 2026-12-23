@@ -5,10 +5,10 @@ import { CodingApp, Project } from "@earendil-works/pi-roam/v1/coding";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { ids, targetPath } from "@earendil-works/pi-roam/v1/testing";
 import { pageStandIns, type PageStandIns, type PageStandInsOptions } from "@earendil-works/pi-roam/v1/testing/page";
-import { componentOf, homePath, PageView, usePageView } from "@earendil-works/pi-roam/v1/web";
+import { componentOf, Components, homePath, PageView, usePageView } from "@earendil-works/pi-roam/v1/web";
 import { StartComposer } from "@earendil-works/pi-roam/v1/web/coding";
 import { waitFor, within } from "@testing-library/dom";
-import { type ProjectDestination, type ProjectSource, ProjectSources } from "pi-roam-quick-session/contract.web";
+import { type ProjectDestination, projectSource, type ProjectSourceProps } from "pi-roam-quick-session/contract.web";
 import { useEffect } from "react";
 import quickSession from "../web.tsx";
 
@@ -183,8 +183,8 @@ it("shows the last five distinct projects, then the rest alphabetically", async 
 	assert.deepEqual(page.errors, []);
 });
 
-function source(id: string, component: ProjectSource["component"]) {
-	const facet = defineFacet((_, self) => self.contribute(ProjectSources, { id, component }));
+function source(id: string, component: (props: ProjectSourceProps) => null) {
+	const facet = defineFacet((_, self) => self.contribute(Components, [componentOf(projectSource(id), component)]));
 	return { name: id, facet };
 }
 

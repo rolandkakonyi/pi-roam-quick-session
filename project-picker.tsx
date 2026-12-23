@@ -12,6 +12,7 @@ import { CodingApp, messages, Project } from "@earendil-works/pi-roam/v1/coding"
 import { rankLabel } from "@earendil-works/pi-roam/v1/mentions";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
+	Components,
 	FolderIcon,
 	MakeElsewhere,
 	plugin,
@@ -27,7 +28,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { CommandGroup, CommandItem, useCommandMenuQuery } from "@earendil-works/pi-roam/v1/web/commands";
 import { useEffect, useMemo, useState } from "react";
-import { type ProjectDestination, type ProjectSource, ProjectSources } from "./contract.web.ts";
+import { type ProjectDestination, projectSource, sourceKey } from "./contract.web.ts";
 import { labels, quickSessionPlugin } from "./plugin.ts";
 
 const web = plugin(quickSessionPlugin.name);
@@ -82,12 +83,19 @@ function ProjectPicker({ open }: { readonly open: (workspace: WorkspaceId) => vo
 	const { t } = useMessages(messages);
 	const names = useNames();
 	const iconOf = useKindIcon();
-	const sources = useRegistry(ProjectSources);
-	const [reports, setReports] = useState(() => new Map<ProjectSource, readonly ProjectDestination[]>());
+	const components = useRegistry(Components);
+	const sources = useMemo(() => {
+		const rows = [];
+		for (const [id, entry] of components ?? []) {
+			if (id === `${entry.plugin}.${sourceKey}`) rows.push({ id, component: projectSource(entry.plugin) });
+		}
+		return rows;
+	}, [components]);
+	const [reports, setReports] = useState(() => new Map<(typeof sources)[number], readonly ProjectDestination[]>());
 	// Neither typing nor receiving a report should rerender a source and trigger another report.
 	const readers = useMemo(
 		() =>
-			sources?.map((source) => (
+			sources.map((source) => (
 				<source.component
 					key={source.id}
 					report={(rows) => setReports((previous) => new Map(previous).set(source, rows))}
@@ -113,7 +121,7 @@ function ProjectPicker({ open }: { readonly open: (workspace: WorkspaceId) => vo
 	} else if (places.kind !== "loading") {
 		notice = places.kind === "failed" ? messages.message("errorText", places.error) : messages.message("notAvailable");
 	}
-	for (const source of sources ?? []) {
+	for (const source of sources) {
 		for (const row of reports.get(source) ?? []) {
 			// Keep existing local workspace IDs; qualify contributed IDs even when two Pis share a project ID.
 			const key = JSON.stringify(["source", source.id, row.id]);

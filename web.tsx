@@ -2,7 +2,6 @@ import { IconButton } from "@earendil-works/elanor-react";
 import {
 	contribute,
 	defineFacet,
-	keyedEntries,
 	PI_WORKSPACE,
 	RolePlaces,
 	Translations,
@@ -21,19 +20,12 @@ import {
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailActions, CodingRailRows, type RailAction, type RailRow } from "@earendil-works/pi-roam/v1/web/coding";
-import { ProjectSources } from "./contract.web.ts";
 import { labels, quickSessionPlugin as plugin } from "./plugin.ts";
 import { pickProject, ProjectCommand } from "./project-picker.tsx";
 import styles from "./quick-session.module.css";
 
 export default defineFacet((host, self) => {
 	self.contribute(Translations, labels.translations);
-	host.serve(ProjectSources, {
-		compose(table, { report }) {
-			const sources = keyedEntries(table, (source) => ({ [source.id]: source }), report);
-			return Array.from(sources.values(), ({ value }) => value);
-		},
-	});
 	command(self, pickProject);
 	pageHold(self, ProjectCommand);
 	self.contribute(CodingRailRows, [{ kind: Project.name, line: NewSession }]);

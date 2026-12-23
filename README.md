@@ -53,10 +53,10 @@ the standard sidebar. Existing sessions are unaffected.
 
 ## For plugin authors
 
-Import `ProjectSources` from `pi-roam-quick-session/contract.web` in your web
-facet and call `self.contribute(ProjectSources, { id, component })` with a
-stable, plugin-scoped ID. This is optional: Quick session works on its own,
-and the contribution needs no manifest requirement on Quick session.
+Import `projectSource` from `pi-roam-quick-session/contract.web` in your web
+facet. Add `componentOf(projectSource(yourPlugin.name), YourComponent)` to
+your `Components` contribution from `@earendil-works/pi-roam/v1/web`. Each
+plugin can offer one source. Neither plugin needs to require the other.
 
 The component mounts only while the picker is open. Return `null` and call
 `report(rows)` from an effect whenever the available destinations change.
