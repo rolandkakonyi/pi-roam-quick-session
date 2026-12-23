@@ -1,7 +1,7 @@
 {
 	"name": "pi-roam-quick-session",
-	"version": "1.0.0",
-	"description": "Start a session in a Pi Roam project directly from the Coding sidebar.",
+	"version": "1.1.0",
+	"description": "Start a Pi Roam session from the Coding sidebar or command palette.",
 	"keywords": ["pi-roam", "pi-roam-plugin", "sidebar", "sessions"],
 	"license": "MIT",
 	"repository": {
@@ -13,6 +13,7 @@
 		"plugin.json",
 		"plugin.ts",
 		"web.tsx",
+		"project-picker.tsx",
 		"quick-session.module.css",
 		"project.png",
 		"tsconfig.json",

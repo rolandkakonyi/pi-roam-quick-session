@@ -8,8 +8,19 @@ On phones the button stays visible.
 
 ![The Demo project with a plus button beside its menu](project.png)
 
-The composer opens with that project selected. Nothing is created until you
-send the first message. Projects where you can't create sessions have no **+**.
+To start another session in the same place, right-click a session in the
+sidebar or open its **…** menu and choose **New session here**. This works
+for pinned sessions and sessions outside projects too. It uses the parent’s
+defaults without copying the conversation.
+
+To search across projects, press **Cmd+K** (**Ctrl+K** on Windows and Linux)
+or tap **Search**, then choose **New session in project…**. Type a project
+name or parent path and press **Enter**, or select **No project** for Global.
+The picker lists your five most recent projects first, followed by the rest
+alphabetically. Recent project IDs are saved locally per person and device.
+
+All three shortcuts open Pi Roam’s composer where you have permission to
+start sessions. Nothing is created until you send the first message.
 
 ## Install
 
