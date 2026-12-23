@@ -15,9 +15,14 @@ defaults without copying the conversation.
 
 To search across projects, press **Cmd+K** (**Ctrl+K** on Windows and Linux)
 or tap **Search**, then choose **New session in project…**. Type a project
-name or parent path and press **Enter**, or select **No project** for Global.
+name or parent path and press **Enter**, or select **No project** for Global
+on this Pi. Other plugins can add destinations, including projects on another
+Pi. Search by the hint beside a name to distinguish matching projects.
+Disabled destinations are visible but can't be opened.
+
 The picker lists your five most recent projects first, followed by the rest
-alphabetically. Recent project IDs are saved locally per person and device.
+alphabetically. Local project visits and destinations picked from other
+plugins share this list. Only their IDs are saved locally per person and device.
 
 All three shortcuts open Pi Roam’s composer where you have permission to
 start sessions. Nothing is created until you send the first message.
@@ -45,6 +50,20 @@ You can use either of these sources instead, in the same dialog or CLI command:
 Use one source at a time. If you already installed Quick session from a local
 folder, remove that source before switching. Turn the plugin off to restore
 the standard sidebar. Existing sessions are unaffected.
+
+## For plugin authors
+
+Import `ProjectSources` from `pi-roam-quick-session/contract.web` in your web
+facet and call `self.contribute(ProjectSources, { id, component })` with a
+stable, plugin-scoped ID. This is optional: Quick session works on its own,
+and the contribution needs no manifest requirement on Quick session.
+
+The component mounts only while the picker is open. Return `null` and call
+`report(rows)` from an effect whenever the available destinations change.
+Each report replaces your full list. Give each destination a stable `id`
+unique within the source, a `name`, a searchable `hint` and an `open` callback
+that navigates to the composer. Omit inaccessible destinations and set
+`disabled: true` for temporarily unavailable ones.
 
 ## Compatibility
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Search and revisit destinations from other plugins alongside local projects in the command palette.
+
 ## [1.1.0]
 
 - Choose **New session here** from a session’s menu to start another in the same place.

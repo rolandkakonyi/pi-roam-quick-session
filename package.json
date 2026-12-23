@@ -9,7 +9,11 @@
 		"url": "git+https://github.com/rolandkakonyi/pi-roam-quick-session.git"
 	},
 	"type": "module",
+	"exports": {
+		"./contract.web": "./contract.web.ts"
+	},
 	"files": [
+		"contract.web.ts",
 		"plugin.json",
 		"plugin.ts",
 		"web.tsx",
