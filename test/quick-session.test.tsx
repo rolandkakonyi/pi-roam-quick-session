@@ -185,7 +185,7 @@ it("shows the last five distinct projects, then the rest alphabetically", async 
 
 function source(id: string, component: (props: ProjectSourceProps) => null) {
 	const facet = defineFacet((_, self) => self.contribute(Components, [componentOf(projectSource(id), component)]));
-	return { name: id, facet };
+	return { name: `checkout-${id}`, facet };
 }
 
 it("mounts a live source only in the picker and skips offline destinations", async (test) => {

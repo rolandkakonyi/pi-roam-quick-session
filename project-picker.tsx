@@ -28,7 +28,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { CommandGroup, CommandItem, useCommandMenuQuery } from "@earendil-works/pi-roam/v1/web/commands";
 import { useEffect, useMemo, useState } from "react";
-import { type ProjectDestination, projectSource, sourceKey } from "./contract.web.ts";
+import { type ProjectDestination, projectSourceOf } from "./contract.web.ts";
 import { labels, quickSessionPlugin } from "./plugin.ts";
 
 const web = plugin(quickSessionPlugin.name);
@@ -86,8 +86,9 @@ function ProjectPicker({ open }: { readonly open: (workspace: WorkspaceId) => vo
 	const components = useRegistry(Components);
 	const sources = useMemo(() => {
 		const rows = [];
-		for (const [id, entry] of components ?? []) {
-			if (id === `${entry.plugin}.${sourceKey}`) rows.push({ id, component: projectSource(entry.plugin) });
+		for (const id of components?.keys() ?? []) {
+			const component = projectSourceOf(id);
+			if (component) rows.push({ id, component });
 		}
 		return rows;
 	}, [components]);
