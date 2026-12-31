@@ -1,91 +1,90 @@
 import assert from "node:assert/strict";
-import { it, type TestContext } from "node:test";
-import { BACKGROUND_CONTEXT as context, defineFacet, Pi } from "@earendil-works/pi-roam/v1";
+import { it } from "node:test";
+import { defineFacet, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { CodingApp, Project } from "@earendil-works/pi-roam/v1/coding";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { ids, targetPath } from "@earendil-works/pi-roam/v1/testing";
-import { pageStandIns, type PageStandIns, type PageStandInsOptions } from "@earendil-works/pi-roam/v1/testing/page";
-import { componentOf, Components, homePath, PageView, usePageView } from "@earendil-works/pi-roam/v1/web";
+import { targetPath } from "@earendil-works/pi-roam/v1/testing";
+import { componentPage, type ComponentPage, type ComponentPageOptions } from "@earendil-works/pi-roam/v1/testing/component";
+import { componentOf, Components, homePath, navigate, PageView, usePageView } from "@earendil-works/pi-roam/v1/web";
 import { StartComposer } from "@earendil-works/pi-roam/v1/web/coding";
 import { waitFor, within } from "@testing-library/dom";
 import { type ProjectDestination, projectSource, type ProjectSourceProps } from "pi-roam-quick-session/contract.web";
 import { useEffect } from "react";
-import quickSession from "../web.tsx";
+import { projectFolder } from "./project.node.ts";
 
 function Page() {
 	return <PageView current page={usePageView()} />;
 }
 
-const global = ids.workspace("pi");
-const root = { workspace: global, kind: Pi.name, name: "Global", role: "editor" } as const;
-const work = ids.workspace("work");
-const makes = [SessionWorkspace.name];
+const by = { kind: "manual" } as const;
 
-async function openPage(test: TestContext, options: PageStandInsOptions) {
-	const page = await pageStandIns(
-		{
-			builtIns: ["things", "preferences", "mentions", "transcript", "layout", "coding", "commands"],
-			components: [componentOf(StartComposer, ({ place }) => <span>Start at {place}</span>, { replaces: true })],
-			address: homePath([], CodingApp),
-			...options,
-			facets: [{ name: "rolandk.quickstart", facet: quickSession }, ...(options.facets ?? [])],
-		},
-		context,
-	);
-	test.after(() => page.close(context));
-	page.render(<Page />);
+async function setRole(page: ComponentPage, workspace: WorkspaceId, role: "viewer" | "editor") {
+	await page.things.setRole({ workspace, party: { kind: "person", person: page.person }, role, source: by, by });
+}
+
+async function openPage(facets: ComponentPageOptions["facets"] = []) {
+	const page = await componentPage({
+		builtIns: ["things", "preferences", "mentions", "transcript", "layout", "coding", "commands"],
+		components: [componentOf(StartComposer, ({ place }) => <span>Start at {place}</span>, { replaces: true })],
+		address: homePath([], CodingApp),
+		facets,
+	});
+	await setRole(page, page.pi, "viewer");
 	return page;
 }
 
-it("opens the selected project's composer and follows session creation permissions", async (test) => {
-	const page = await openPage(test, {
-		tree: {
-			...root,
-			children: [
-				{ workspace: work, kind: Project.name, name: "Work", makes },
-				{ workspace: ids.workspace("other"), kind: Project.name, name: "Other" },
-			],
-		},
-	});
+async function project(page: ComponentPage, name: string, role: "editor" | "viewer" = "editor", workspace = page.pi) {
+	const folder = await projectFolder();
+	const id = await page.things.makeWorkspace({ kind: Project.name, workspace, name, input: { folder }, by });
+	await setRole(page, id, role);
+	return id;
+}
+
+function session(page: ComponentPage, workspace: WorkspaceId, name: string) {
+	return page.things.makeWorkspace({ kind: SessionWorkspace.name, workspace, name, input: {}, by });
+}
+
+async function render(page: ComponentPage) {
+	page.render(<Page />);
+	await page.loaded();
+}
+
+it("opens the selected project's composer and follows session creation permissions", async () => {
+	const page = await openPage();
+	const work = await project(page, "Work");
+	await project(page, "Other", "viewer");
+	await render(page);
 	const start = await page.screen.findByRole("button", { name: "New session: Work" });
-	assert.equal(page.screen.queryByRole("button", { name: "New session: Other" }), null);
+	assert.ok(!page.screen.queryByRole("button", { name: "New session: Other" }));
 	await page.user.click(start);
 	await page.screen.findByText(`Start at ${work}`);
-	page.behavior.setMakes(work, []);
+	await setRole(page, work, "viewer");
 	await waitFor(() => assert.ok(!page.screen.queryByRole("button", { name: "New session: Work" })));
 	assert.deepEqual(page.errors, []);
 });
 
-it("starts beside a pinned session or a Global session, only when its parent permits it", async (test) => {
-	const pinned = ids.workspace("pinned");
-	const page = await openPage(test, {
-		tree: {
-			...root,
-			makes,
-			children: [
-				{ workspace: ids.workspace("loose"), kind: SessionWorkspace.name, name: "Loose" },
-				{
-					workspace: work,
-					kind: Project.name,
-					name: "Work",
-					makes,
-					children: [
-						{ workspace: pinned, kind: SessionWorkspace.name, name: "Review", marks: { "pi.coding.pinned": true } },
-					],
-				},
-			],
-		},
-		selections: [{ selection: { name: "pi.coding.pinned-sessions" }, workspace: global, rows: [pinned] }],
+it("starts beside a pinned session or a Global session, only when its parent permits it", async () => {
+	const page = await openPage();
+	await setRole(page, page.pi, "editor");
+	const work = await project(page, "Work");
+	await session(page, page.pi, "Loose");
+	const pinned = await session(page, work, "Review");
+	await page.things.setMark({
+		person: page.person, workspace: pinned, row: pinned, mark: "pi.coding.pinned", value: true,
 	});
+	await render(page);
 	const { screen, user } = page;
-	const menu = async (name: string) => user.click(await screen.findByRole("button", { name: `Actions for ${name}` }));
+	const menu = async (name: string) => {
+		await user.click(await screen.findByRole("button", { name: `Actions for ${name}` }));
+		await page.loaded();
+	};
 	await menu("Review");
 	await user.click(await screen.findByText("New session here"));
 	await screen.findByText(`Start at ${work}`);
 	await menu("Loose");
 	await user.click(await screen.findByText("New session here"));
-	await screen.findByText(`Start at ${global}`);
-	page.behavior.setMakes(work, []);
+	await screen.findByText(`Start at ${page.pi}`);
+	await setRole(page, work, "viewer");
 	await waitFor(() => assert.ok(!screen.queryByRole("button", { name: "New session: Work" })));
 	await menu("Review");
 	await screen.findByText(/Unpin/);
@@ -93,28 +92,20 @@ it("starts beside a pinned session or a Global session, only when its parent per
 	assert.deepEqual(page.errors, []);
 });
 
-async function openPicker({ screen, user }: PageStandIns) {
+async function openPicker({ screen, user }: ComponentPage) {
 	await user.click(await screen.findByRole("button", { name: "Search Pi" }));
 	await user.click(await screen.findByText("New session in project…"));
 	return within(await screen.findByRole("listbox"));
 }
 
-it("finds permitted projects by path and opens the composer from the command palette", async (test) => {
-	const api = ids.workspace("api");
-	const page = await openPage(test, {
-		tree: {
-			...root,
-			makes,
-			children: [
-				{ workspace: ids.workspace("hidden"), kind: Project.name, name: "Hidden" },
-				{ workspace: ids.workspace("other"), kind: Project.name, name: "API", makes },
-				{
-					workspace: work, kind: Project.name, name: "Work", makes,
-					children: [{ workspace: api, kind: Project.name, name: "API", makes }],
-				},
-			],
-		},
-	});
+it("finds permitted projects by path and opens the composer from the command palette", async () => {
+	const page = await openPage();
+	await setRole(page, page.pi, "editor");
+	await project(page, "Hidden", "viewer");
+	await project(page, "API");
+	const work = await project(page, "Work");
+	const api = await project(page, "API", "editor", work);
+	await render(page);
 	const { screen, user } = page;
 	const list = await openPicker(page);
 	await list.findByRole("group", { name: "Start in" });
@@ -126,49 +117,40 @@ it("finds permitted projects by path and opens the composer from the command pal
 	await screen.findByText(`Start at ${api}`);
 	const again = await openPicker(page);
 	await user.click(await again.findByText("No project"));
-	await screen.findByText(`Start at ${global}`);
+	await screen.findByText(`Start at ${page.pi}`);
 	assert.deepEqual(page.errors, []);
 });
 
-it("ranks the project of an opened session first and removes it when permission changes", async (test) => {
-	const session = ids.workspace("review");
-	const page = await openPage(test, {
-		tree: {
-			...root,
-			children: [
-				{ workspace: ids.workspace("alpha"), kind: Project.name, name: "Alpha", makes },
-				{
-					workspace: work, kind: Project.name, name: "Work", makes,
-					children: [{ workspace: session, kind: SessionWorkspace.name, name: "Review" }],
-				},
-			],
-		},
-		address: targetPath(
-			[global, work, session],
-			{ kind: "workspace", workspace: session },
-			{ kind: "app", app: CodingApp },
-		),
-	});
+it("ranks the project of an opened session first and removes it when permission changes", async () => {
+	const page = await openPage();
+	await project(page, "Alpha");
+	const work = await project(page, "Work");
+	const review = await session(page, work, "Review");
+	navigate(targetPath(
+		[page.pi, work, review],
+		{ kind: "workspace", workspace: review },
+		{ kind: "app", app: CodingApp },
+	));
+	await render(page);
 	const list = await openPicker(page);
 	await list.findByText("Recent projects");
 	assert.deepEqual(list.getAllByRole("option").map((row) => row.textContent), ["Work", "Alpha"]);
-	page.behavior.setMakes(work, []);
+	await setRole(page, work, "viewer");
 	await waitFor(() => assert.ok(!list.queryByText("Work")));
 	assert.ok(!list.queryByText("Recent projects"));
 	assert.deepEqual(page.errors, []);
 });
 
-it("shows the last five distinct projects, then the rest alphabetically", async (test) => {
-	const projects = ["Zulu", "Beta", "Echo", "Delta", "Alpha", "Foxtrot", "Charlie"].map((name) => ({
-		workspace: ids.workspace(name),
-		kind: Project.name,
-		name,
-		makes,
-	}));
-	const page = await openPage(test, { tree: { ...root, children: projects } });
+it("shows the last five distinct projects, then the rest alphabetically", async () => {
+	const page = await openPage();
+	const projects = new Map<string, WorkspaceId>();
+	for (const name of ["Zulu", "Beta", "Echo", "Delta", "Alpha", "Foxtrot", "Charlie"]) {
+		projects.set(name, await project(page, name));
+	}
+	await render(page);
 	for (const name of ["Zulu", "Beta", "Echo", "Delta", "Alpha", "Foxtrot", "Echo"]) {
 		await page.user.click(await page.screen.findByRole("button", { name: `New session: ${name}` }));
-		await page.screen.findByText(`Start at ${ids.workspace(name)}`);
+		await page.screen.findByText(`Start at ${projects.get(name)}`);
 	}
 	const list = await openPicker(page);
 	const group = async (name: string) => {
@@ -188,25 +170,24 @@ function source(id: string, component: (props: ProjectSourceProps) => null) {
 	return { name: `checkout-${id}`, facet };
 }
 
-it("mounts a live source only in the picker and skips offline destinations", async (test) => {
-	const open = test.mock.fn();
-	const destination = { id: work, name: "Work", hint: "North Pi", open };
+it("mounts a live source only in the picker and skips offline destinations", async () => {
+	let opened = 0;
 	let reportRows: ((rows: readonly ProjectDestination[]) => void) | undefined;
-	const page = await openPage(test, {
-		tree: { ...root, children: [{ workspace: work, kind: Project.name, name: "Work", makes }] },
-		facets: [
-			source("demo.north", ({ report }) => {
-				useEffect(() => {
-					reportRows = report;
-					report([{ ...destination, disabled: true }]);
-					return () => {
-						reportRows = undefined;
-					};
-				}, [report]);
-				return null;
-			}),
-		],
-	});
+	const page = await openPage([
+		source("demo.north", ({ report }) => {
+			useEffect(() => {
+				reportRows = report;
+				report([{ ...destination, disabled: true }]);
+				return () => {
+					reportRows = undefined;
+				};
+			}, [report]);
+			return null;
+		}),
+	]);
+	const work = await project(page, "Work");
+	const destination = { id: work, name: "Work", hint: "North Pi", open: () => opened++ };
+	await render(page);
 	await page.screen.findByRole("button", { name: "New session: Work" });
 	assert.equal(typeof reportRows, "undefined");
 	const list = await openPicker(page);
@@ -215,7 +196,7 @@ it("mounts a live source only in the picker and skips offline destinations", asy
 	const initialReport = reportRows;
 	await page.user.keyboard("north work{Enter}");
 	assert.equal(list.getAllByRole("option").length, 1);
-	assert.equal(open.mock.callCount(), 0);
+	assert.equal(opened, 0);
 	assert.ok(reportRows);
 	reportRows([]);
 	await list.findByText("No matching destinations");
@@ -224,11 +205,11 @@ it("mounts a live source only in the picker and skips offline destinations", asy
 	assert.equal(reportRows, initialReport);
 	await page.user.keyboard("{Enter}");
 	await waitFor(() => assert.equal(reportRows, undefined));
-	assert.equal(open.mock.callCount(), 1);
+	assert.equal(opened, 1);
 	assert.deepEqual(page.errors, []);
 });
 
-it("shares five distinct recent picks across sources even with matching project IDs", async (test) => {
+it("shares five distinct recent picks across sources even with matching project IDs", async () => {
 	const picked: string[] = [];
 	const pick = (name: string) => () => {
 		picked.push(name);
@@ -244,21 +225,15 @@ it("shares five distinct recent picks across sources even with matching project 
 			return null;
 		}),
 	);
-	const page = await openPage(test, {
-		tree: {
-			...root,
-			children: [
-				{ workspace: ids.workspace("old"), kind: Project.name, name: "Old", makes },
-				{ workspace: work, kind: Project.name, name: "Work", makes },
-			],
-		},
-		facets: sources,
-	});
-	for (const name of ["Old", "Work"]) {
+	const page = await openPage(sources);
+	const old = await project(page, "Old");
+	const work = await project(page, "Work");
+	await render(page);
+	for (const [name, id] of [["Old", old], ["Work", work]]) {
 		await page.user.click(await page.screen.findByRole("button", { name: `New session: ${name}` }));
-		await page.screen.findByText(`Start at ${ids.workspace(name.toLowerCase())}`);
+		await page.screen.findByText(`Start at ${id}`);
 	}
-	for (const name of ["WorkNorth", "WorkSouth", "GlobalNorth", "GlobalSouth", "WorkNorth"]) {
+	for (const name of ["Work North", "Work South", "Global North", "Global South", "Work North"]) {
 		const list = await openPicker(page);
 		await page.user.click(await list.findByRole("option", { name }));
 	}
