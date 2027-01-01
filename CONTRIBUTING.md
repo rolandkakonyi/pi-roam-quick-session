@@ -7,7 +7,9 @@ problem in a [GitHub issue](https://github.com/rolandkakonyi/pi-roam-quick-sessi
 ## Run locally
 
 From the repository root, use the Node.js version in `.nvmrc` and its bundled
-npm. No account, model provider or running Pi is needed for the automated checks.
+npm. Install Chrome or Chromium for `npm test`. If Pi Roam can't find the
+browser, set `CHROMIUM_BIN` to its executable path. No account, model provider
+or running Pi is needed for the automated checks.
 
 ```sh
 npm ci --ignore-scripts
@@ -17,8 +19,9 @@ npm pack --dry-run
 ```
 
 Use `npm run check` for a quick TypeScript and plugin manifest check. CI runs
-all four commands. The test renders the Coding sidebar with Pi Roam's page
-stand-ins, checks the selected project and exercises permission changes.
+all four commands. The component tests run the Coding sidebar and command
+palette in a browser against a local Pi Roam test server. They use real
+projects, sessions and permission changes but replace the composer.
 Pi Roam loads the source directly; there is no separate build or lint step.
 
 For layout changes, install the checkout's absolute path in **Plugins > Add
